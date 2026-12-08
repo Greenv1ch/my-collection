@@ -202,7 +202,7 @@ function render(){
     html=state.genres.map(g=>{
       const n=state.items.filter(i=>i.genres.includes(g.id)).length;
       return `<div class="card" data-genre="${g.id}">
-        <div class="cover" style="background:${grad(g.name)}">${mem[g.id]?`<img src="${mem[g.id]}" alt="">`:`<div class="big">${esc(g.name.slice(0,2).toUpperCase())}</div>`}<div class="cnt">${n} зап.</div></div>
+        <div class="cover" style="background:${grad(g.name)}">${mem[g.id]?`<img src="${mem[g.id]}" alt="" onerror="this.remove()">`:`<div class="big">${esc(g.name.slice(0,2).toUpperCase())}</div>`}<div class="cnt">${n} зап.</div></div>
         <div class="cbody"><div class="cname">${esc(g.name)}</div><div class="cmeta">нажми, чтобы открыть</div></div>
       </div>`}).join('')+`<div class="addcard" id="addGenreCard">＋ Новый жанр</div>`;
   } else {
@@ -214,7 +214,7 @@ function render(){
       const tags=it.genres.map(id=>genreById(id)).filter(Boolean);
       const mtags=(it.models||[]).map(id=>modelById(id)).filter(Boolean);
       return `<div class="card" data-item="${it.id}">
-        <div class="cover" style="background:${grad(it.title)}">${mem[it.id]?`<img src="${mem[it.id]}" alt="">`:`<div class="big">${esc(it.title.slice(0,2).toUpperCase())}</div>`}${it.fav?'<div class="star">★</div>':''}</div>
+        <div class="cover" style="background:${grad(it.title)}">${mem[it.id]?`<img src="${mem[it.id]}" alt="" onerror="this.remove()">`:`<div class="big">${esc(it.title.slice(0,2).toUpperCase())}</div>`}${it.fav?'<div class="star">★</div>':''}</div>
         <div class="cbody"><div class="cname">${esc(it.title)}</div>
         <div class="ctags">${tags.map(t=>`<span class="ctag">${esc(t.name)}</span>`).join('')}${mtags.map(t=>`<span class="ctag model">👤${esc(t.name)}</span>`).join('')}</div>
         <div class="cmeta">${fmt(it.date)}</div></div>
@@ -234,7 +234,7 @@ function openItem(id){
   const it=state.items.find(i=>i.id===id); if(!it)return;
   const tags=it.genres.map(genreById).filter(Boolean);
   $('#itemSheet').innerHTML=`
-    ${mem[it.id]?`<img class="dprev" src="${mem[it.id]}" alt="">`:''}
+    ${mem[it.id]?`<img class="dprev" src="${mem[it.id]}" alt="" onerror="this.remove()">`:''}
     <button class="x" data-close>✕</button>
     <div class="dtitle">${it.fav?'★ ':''}${esc(it.title)}</div>
     <div class="dmeta">${fmt(it.date)} · ${tags.map(t=>esc(t.name)).join(', ')||'без жанров'}${(it.models||[]).length?' · 👤 '+(it.models||[]).map(id=>modelById(id)?.name).filter(Boolean).join(', '):''}</div>
@@ -270,7 +270,7 @@ function openForm(it){
       <div class="imgrow" style="margin-top:6px"><input type="text" id="fNewModel" placeholder="Новая модель…" style="flex:1;background:var(--card2);border:1px solid #2b3a4a;border-radius:10px;padding:9px 12px;color:var(--text);outline:none"><button class="btn ghost" id="fAddModel" style="width:auto;padding:9px 14px;margin:0">＋</button></div></div>
     <div class="field"><label>Заметка</label><textarea id="fNote" placeholder="Зачем сохранил, что посмотреть…">${esc(it?.note||'')}</textarea></div>
     <div class="field"><label>Скриншот-превью (твоё фото)</label>
-      <div class="imgrow"><img class="imgprev" id="fPrev" src="${formImg}" style="${formImg?'':'display:none'}"><button class="btn ghost" style="width:auto;padding:10px 14px" id="fPhoto">📷 Выбрать фото</button></div>
+      <div class="imgrow"><img class="imgprev" id="fPrev" src="${formImg}" onerror="this.style.display='none'" style="${formImg?'':'display:none'}"><button class="btn ghost" style="width:auto;padding:10px 14px" id="fPhoto">📷 Выбрать фото</button></div>
       <input type="file" id="fFile" accept="image/*" hidden></div>
     <button class="btn" id="fSave">${it?'Сохранить':'Добавить'}</button>`;
   $('#ovForm').classList.add('open');
@@ -295,7 +295,7 @@ function openForm(it){
         const bad=/logo|favicon|icon|sprite|banner|avatar|\.svg/i;
         const im=[...txt.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)].find(m=>!bad.test(m[2])&&!bad.test(m[1]));
         if(tm&&!$('#fTitle').value)$('#fTitle').value=tm[1].trim();
-        if(im){formImg=im[2];const p=$('#fPrev');p.src=im[2];p.style.display='block';}
+        if(im){const ru=im[2];formImg='https://images.weserv.nl/?url='+encodeURIComponent(ru);const p=$('#fPrev');p.src=formImg;p.style.display='block';p.onerror=()=>{p.src=ru;p.onerror=()=>{p.style.display='none'}};}
         got=!!(tm||im);}
     }catch(e){}
     if(!got){try{
@@ -308,7 +308,7 @@ function openForm(it){
         let img=meta('og:image')||meta('twitter:image')||'';
         if(bad.test(img))img='';
         if(title&&!$('#fTitle').value)$('#fTitle').value=title;
-        if(img){formImg=img;const p=$('#fPrev');p.src=img;p.style.display='block';}
+        if(img){formImg=img;const p=$('#fPrev');p.src=img;p.style.display='block';p.onerror=()=>{p.style.display='none'};}
         got=!!(title||img);}
     }catch(e){}}
     toast(got?'Подтянулось! Можно править':'Ни один способ не сработал — заполни вручную');
@@ -342,7 +342,7 @@ function openGenreForm(g){
     <h3>${g?'Изменить жанр':'Новый жанр'}</h3>
     <div class="field"><label>Название жанра</label><input type="text" id="gName" value="${esc(g?.name||'')}" placeholder="Например: Быстрое"></div>
     <div class="field"><label>Обложка (необязательно)</label>
-      <div class="imgrow"><img class="imgprev" id="gPrev" src="${gImg}" style="${gImg?'':'display:none'}"><button class="btn ghost" style="width:auto;padding:10px 14px" id="gPhoto">📷 Выбрать фото</button></div>
+      <div class="imgrow"><img class="imgprev" id="gPrev" src="${gImg}" onerror="this.style.display='none'" style="${gImg?'':'display:none'}"><button class="btn ghost" style="width:auto;padding:10px 14px" id="gPhoto">📷 Выбрать фото</button></div>
       <input type="file" id="gFile" accept="image/*" hidden></div>
     <button class="btn" id="gSave">${g?'Сохранить':'Создать жанр'}</button>`;
   $('#ovGenre').classList.add('open');
@@ -364,7 +364,7 @@ $('#btnRandom').onclick=()=>{
   $('#itemSheet').innerHTML=`
     <button class="x" data-close>✕</button>
     <div class="dmeta">🎲 Случайная запись</div>
-    ${mem[it.id]?`<img class="dprev" src="${mem[it.id]}" alt="">`:''}
+    ${mem[it.id]?`<img class="dprev" src="${mem[it.id]}" alt="" onerror="this.remove()">`:''}
     <div class="dtitle">${esc(it.title)}</div>
     <div class="dmeta">${fmt(it.date)} · ${it.genres.map(id=>genreById(id)?.name).filter(Boolean).join(', ')}${(it.models||[]).length?' · 👤 '+it.models.map(id=>modelById(id)?.name).filter(Boolean).join(', '):''}</div>
     ${it.note?`<div class="dnote">${esc(it.note)}</div>`:''}
