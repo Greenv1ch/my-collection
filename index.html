@@ -292,9 +292,10 @@ function openForm(it){
       const r=await fetch('https://r.jina.ai/'+u,{signal:AbortSignal.timeout(20000)});
       if(r.ok){const txt=await r.text();
         const tm=txt.match(/^Title:\s*(.+)$/m);
-        const im=txt.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
+        const bad=/logo|favicon|icon|sprite|banner|avatar|\.svg/i;
+        const im=[...txt.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)].find(m=>!bad.test(m[2])&&!bad.test(m[1]));
         if(tm&&!$('#fTitle').value)$('#fTitle').value=tm[1].trim();
-        if(im){formImg=im[1];const p=$('#fPrev');p.src=im[1];p.style.display='block';}
+        if(im){formImg=im[2];const p=$('#fPrev');p.src=im[2];p.style.display='block';}
         got=!!(tm||im);}
     }catch(e){}
     if(!got){try{
@@ -303,7 +304,9 @@ function openForm(it){
         const doc=new DOMParser().parseFromString(html,'text/html');
         const meta=p=>doc.querySelector('meta[property="'+p+'"],meta[name="'+p+'"]')?.content||'';
         const title=meta('og:title')||doc.title||'';
-        const img=meta('og:image')||meta('twitter:image')||'';
+        const bad=/logo|favicon|icon|sprite|banner|avatar|\.svg/i;
+        let img=meta('og:image')||meta('twitter:image')||'';
+        if(bad.test(img))img='';
         if(title&&!$('#fTitle').value)$('#fTitle').value=title;
         if(img){formImg=img;const p=$('#fPrev');p.src=img;p.style.display='block';}
         got=!!(title||img);}
