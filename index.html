@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Моя коллекция</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#0e1621; --card:#17212b; --card2:#242f3d; --text:#e9edf0; --muted:#8a9aa8;
+    --acc:#2AABEE; --fav:#ffb742; --danger:#ff5c5c; --rad:14px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{background:var(--bg); color:var(--text); font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif; font-size:15px}
+  #app{max-width:480px; margin:0 auto; min-height:100%; display:flex; flex-direction:column}
+  header{padding:14px 14px 6px; position:sticky; top:0; background:var(--bg); z-index:5}
+  .app-title{font-size:20px; font-weight:800}
+  .app-sub{color:var(--muted); font-size:12px; margin:2px 0 10px}
+  #search{width:100%; background:var(--card2); border:none; border-radius:10px; padding:10px 12px; color:var(--text); font-size:14px; outline:none}
+  #search::placeholder{color:var(--muted)}
+  .chipbar{display:flex; gap:8px; overflow-x:auto; padding:10px 2px 8px; scrollbar-width:none}
+  .chipbar::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto; padding:7px 13px; border-radius:999px; background:var(--card2); color:var(--text); font-size:13px; border:1px solid transparent; cursor:pointer}
+  .chip.on{background:var(--acc); color:#06283d; font-weight:800}
+  .chip.model.on{background:#8360c3; color:#fff}
+  .ctag.model{color:#c9a6ff}
+  .chip small{opacity:.7}
+  .filterline{padding:2px 2px 8px; color:var(--muted); font-size:12px}
+  main{flex:1; padding:4px 12px 90px}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .card{background:var(--card); border-radius:var(--rad); overflow:hidden; cursor:pointer; position:relative; transition:transform .08s}
+  .card:active{transform:scale(.97)}
+  .cover{aspect-ratio:16/10; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.45)}
+  .cover .big{font-size:26px; font-weight:900; letter-spacing:1px}
+  .cover img{width:100%; height:100%; object-fit:cover; position:absolute; inset:0}
+  .cover .cnt{position:absolute; top:6px; right:6px; background:rgba(0,0,0,.55); border-radius:999px; padding:2px 8px; font-size:11px}
+  .cbody{padding:9px 10px 11px}
+  .cname{font-weight:700; font-size:14px; line-height:1.25}
+  .cmeta{color:var(--muted); font-size:11px; margin-top:4px}
+  .ctags{display:flex; gap:4px; flex-wrap:wrap; margin-top:6px}
+  .ctag{background:var(--card2); border-radius:999px; padding:2px 8px; font-size:10px; color:var(--muted)}
+  .star{position:absolute; top:6px; left:6px; color:var(--fav); font-size:16px; text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .dur{position:absolute; bottom:6px; right:6px; background:rgba(0,0,0,.6); border-radius:6px; padding:1px 6px; font-size:10px}
+  .addcard{display:flex; align-items:center; justify-content:center; aspect-ratio:16/10.6; border:2px dashed var(--card2); border-radius:var(--rad); color:var(--muted); font-size:14px; cursor:pointer}
+  .empty{grid-column:1/-1; text-align:center; color:var(--muted); padding:50px 20px; font-size:14px; line-height:1.6}
+  nav{position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid #0b141d; display:flex; justify-content:space-around; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); z-index:6; max-width:480px; margin:0 auto}
+  nav button{background:none; border:none; color:var(--muted); font-size:11px; display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; padding:4px 10px; border-radius:10px}
+  nav button span.ic{font-size:19px}
+  nav button.on{color:var(--acc)}
+  .overlay{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:flex-end; justify-content:center; z-index:20}
+  .overlay.open{display:flex}
+  .sheet{background:var(--card); width:100%; max-width:480px; border-radius:18px 18px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); max-height:88vh; overflow-y:auto}
+  .sheet h3{font-size:17px; margin-bottom:12px}
+  .sheet .x{float:right; background:var(--card2); border:none; color:var(--muted); width:30px; height:30px; border-radius:50%; font-size:15px; cursor:pointer}
+  .field{margin-bottom:10px}
+  .field label{display:block; color:var(--muted); font-size:12px; margin-bottom:5px}
+  .field input[type=text],.field textarea{width:100%; background:var(--card2); border:1px solid #2b3a4a; border-radius:10px; padding:10px 12px; color:var(--text); font-size:14px; outline:none; font-family:inherit}
+  .field textarea{resize:vertical; min-height:64px}
+  .gselect{display:flex; gap:6px; flex-wrap:wrap}
+  .imgrow{display:flex; gap:10px; align-items:center}
+  .imgprev{width:96px; height:64px; border-radius:10px; background:var(--card2); object-fit:cover; border:1px solid #2b3a4a}
+  .btn{width:100%; border:none; border-radius:12px; padding:12px; font-size:15px; font-weight:700; cursor:pointer; background:var(--acc); color:#fff; margin-top:4px}
+  .btn.ghost{background:var(--card2); color:var(--text); font-weight:600}
+  .btn.danger{background:transparent; color:var(--danger); border:1px solid var(--danger); font-weight:600}
+  .btnrow{display:flex; gap:8px}
+  .btnrow .btn{margin-top:8px}
+  .dprev{width:100%; aspect-ratio:16/9; border-radius:12px; object-fit:cover; margin-bottom:10px}
+  .dtitle{font-size:17px; font-weight:800; margin-bottom:4px}
+  .dmeta{color:var(--muted); font-size:12px; margin-bottom:8px}
+  .dnote{background:var(--card2); border-radius:10px; padding:9px 11px; font-size:13px; margin:8px 0; white-space:pre-wrap}
+  .durl{color:var(--acc); font-size:12px; word-break:break-all; margin-bottom:10px}
+  .toast{position:fixed; left:50%; transform:translateX(-50%); bottom:86px; background:#2b3a4a; color:#fff; padding:9px 16px; border-radius:999px; font-size:13px; z-index:50; opacity:0; transition:opacity .25s; pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="app-title">Моя коллекция</div>
+    <div class="app-sub" id="stats"></div>
+    <input id="search" type="text" placeholder="Поиск: название, заметка, жанр…">
+    <div class="chipbar" id="chipbar"></div>
+    <div class="chipbar" id="chipbar2"></div>
+    <div class="filterline" id="filterline" hidden></div>
+  </header>
+  <main><div class="grid" id="grid"></div></main>
+  <nav id="nav">
+    <button data-tab="genres" class="on"><span class="ic">▦</span>Жанры</button>
+    <button data-tab="all"><span class="ic">≡</span>Все</button>
+    <button data-tab="fav"><span class="ic">♥</span>Избранное</button>
+    <button id="btnRandom"><span class="ic">🎲</span>Рандом</button>
+    <button id="btnAdd"><span class="ic">＋</span>Добавить</button>
+  </nav>
+</div>
+
+<div class="overlay" id="ovItem"><div class="sheet" id="itemSheet"></div></div>
+<div class="overlay" id="ovForm"><div class="sheet" id="formSheet"></div></div>
+<div class="overlay" id="ovGenre"><div class="sheet" id="genreSheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const PALETTE=[['#ff6a88','#c44569'],['#43cea2','#185a9d'],['#8360c3','#2ebf91'],['#f7971e','#e96d71'],['#2193b0','#6dd5ed'],['#cc2b5e','#753a88'],['#42275a','#b06ab3'],['#136a8a','#267871']];
+const hash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
+const grad=s=>{const p=PALETTE[hash(s)%PALETTE.length];return `linear-gradient(135deg,${p[0]},${p[1]})`};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const fmt=d=>{const x=new Date(d);return x.toLocaleDateString('ru-RU')};
+function haptic(t){try{const w=window.Telegram?.WebApp;if(w?.HapticFeedback)t==='ok'?w.notificationOccurred('success'):w.HapticFeedback.impactOccurred('light')}catch(e){}}
+
+let state=null;
+function seed(){return{
+  genres:[
+    {id:'g1',name:'Аматорское'},{id:'g2',name:'Русское'},{id:'g3',name:'Зарубежное'},
+    {id:'g4',name:'Быстрое'},{id:'g5',name:'Длинное'},{id:'g6',name:'На будущее'}
+  ],
+  models:[{id:'m1',name:'Алиса'},{id:'m2',name:'Мария'}],
+  items:[
+    {id:'i1',url:'https://example.com/video/1',title:'Находка с weekends',note:'Посмотреть с женой',genres:['g2','g4'],models:['m2'],fav:true,date:'2026-12-01'},
+    {id:'i2',url:'https://example.com/video/2',title:'Классика жанра',note:'',genres:['g3'],fav:false,date:'2026-11-28'},
+    {id:'i3',url:'https://example.com/video/3',title:'Что-то интересное',note:'Давно откладываю',genres:['g1','g6'],models:['m1'],fav:false,date:'2026-11-20'},
+    {id:'i4',url:'https://example.com/video/4',title:'Быстрое и дело',note:'',genres:['g4'],fav:false,date:'2026-11-15'},
+    {id:'i5',url:'https://example.com/video/5',title:'Вечерний вариант',note:'Под настроение',genres:['g2','g5'],models:['m2'],fav:true,date:'2026-11-10'},
+    {id:'i6',url:'https://example.com/video/6',title:'Из закладок 2024',note:'',genres:['g6'],fav:false,date:'2026-10-30'}
+  ]};}
+
+/* ---- storage: metadata in Telegram cloud (chunked), photos in IndexedDB ---- */
+const TG=window.Telegram?.WebApp||null;
+const CLOUD=!!(TG&&TG.CloudStorage);
+const CHUNK=3500;
+function cloudSet(k,v){if(CLOUD)return new Promise(res=>TG.CloudStorage.setItem(k,v,ok=>res(ok)));localStorage.setItem(k,v);return Promise.resolve(true)}
+function cloudGet(k){if(CLOUD)return new Promise(res=>TG.CloudStorage.getItem(k,(e,v)=>res(v||null)));return Promise.resolve(localStorage.getItem(k))}
+async function saveMeta(){
+  const s=JSON.stringify(state);const n=Math.max(1,Math.ceil(s.length/CHUNK));
+  for(let i=0;i<n;i++)await cloudSet('mc_'+i,s.slice(i*CHUNK,(i+1)*CHUNK));
+  for(let i=n;i<12;i++)cloudSet('mc_'+i,'');
+  await cloudSet('mc_n',String(n));
+}
+async function loadMeta(){
+  const cnt=parseInt(await cloudGet('mc_n')||'0',10);if(!cnt)return null;
+  let s='';for(let i=0;i<cnt;i++)s+=await cloudGet('mc_'+i)||'';
+  try{return JSON.parse(s)}catch(e){return null}
+}
+let _db=null;const mem={};
+function idb(){if(_db)return Promise.resolve(_db);
+  return new Promise((res,rej)=>{let q;try{q=indexedDB.open('mycoll_imgs',1)}catch(e){return rej(e)}
+    q.onupgradeneeded=()=>q.result.createObjectStore('imgs');
+    q.onsuccess=()=>{_db=q.result;res(_db)};q.onerror=()=>rej(q.error)})}
+async function imgPut(key,data){mem[key]=data;
+  try{const db=await idb();await new Promise((res,rej)=>{const tx=db.transaction('imgs','readwrite');tx.objectStore('imgs').put(data,key);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}}
+async function imgGet(key){if(mem[key]!==undefined)return mem[key];
+  try{const db=await idb();const v=await new Promise((res,rej)=>{const rq=db.transaction('imgs','readonly').objectStore('imgs').get(key);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)});if(v)mem[key]=v;return v||null}catch(e){return null}}
+function save(){saveMeta().catch(()=>{})}
+(async function boot(){
+  state=await loadMeta()||seed();
+  state.genres=state.genres||[];state.models=state.models||[];
+  state.items=(state.items||[]).map(i=>{i.models=i.models||[];return i});
+  await Promise.all([...state.genres.map(g=>imgGet(g.id)),...state.items.map(i=>imgGet(i.id))]);
+  if(!(await cloudGet('mc_n')))saveMeta().catch(()=>{});
+  render();
+})();
+
+let tab='genres';
+let selGenres=new Set();
+let selModels=new Set();
+let query='';
+
+const genreById=id=>state.genres.find(g=>g.id===id);
+const modelById=id=>state.models.find(m=>m.id===id);
+function matchItem(it){
+  if(query){const q=query.toLowerCase();const gt=it.genres.map(id=>genreById(id)?.name.toLowerCase()||'').join(' ');
+    const mt=(it.models||[]).map(id=>modelById(id)?.name.toLowerCase()||'').join(' ');
+    if(!(it.title.toLowerCase().includes(q)||(it.note||'').toLowerCase().includes(q)||gt.includes(q)||mt.includes(q)))return false}
+  for(const g of selGenres) if(!it.genres.includes(g)) return false;
+  if(selModels.size && ![...selModels].some(m=>(it.models||[]).includes(m))) return false;
+  return true;
+}
+
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),1600)}
+
+function renderChips(){
+  $('#chipbar').innerHTML=state.genres.map(g=>
+    `<button class="chip ${selGenres.has(g.id)?'on':''}" data-g="${g.id}">${esc(g.name)}</button>`).join('');
+  $('#chipbar').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{
+    const id=c.dataset.g; selGenres.has(id)?selGenres.delete(id):selGenres.add(id); haptic(); render();
+  });
+  $('#chipbar2').innerHTML=state.models.map(m=>
+    `<button class="chip model ${selModels.has(m.id)?'on':''}" data-m="${m.id}">👤 ${esc(m.name)}</button>`).join('');
+  $('#chipbar2').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{
+    const id=c.dataset.m; selModels.has(id)?selModels.delete(id):selModels.add(id); haptic(); render();
+  });
+  const fl=$('#filterline'); const parts=[];
+  if(selGenres.size)parts.push(`жанры: ${[...selGenres].map(id=>genreById(id)?.name).join(' + ')} (ВСЕ)`);
+  if(selModels.size)parts.push(`модели: ${[...selModels].map(id=>modelById(id)?.name).join(' / ')} (ЛЮБАЯ)`);
+  if(parts.length){fl.hidden=false;fl.textContent='Фильтр — '+parts.join(' · ');}
+  else fl.hidden=true;
+}
+
+function render(){
+  renderChips();
+  $('#stats').textContent=`${state.items.length} записей · ${state.genres.length} жанров`;
+  const grid=$('#grid');
+  let html='';
+  if(tab==='genres'&&!selGenres.size&&!selModels.size&&!query){
+    html=state.genres.map(g=>{
+      const n=state.items.filter(i=>i.genres.includes(g.id)).length;
+      return `<div class="card" data-genre="${g.id}">
+        <div class="cover" style="background:${grad(g.name)}">${mem[g.id]?`<img src="${mem[g.id]}" alt="">`:`<div class="big">${esc(g.name.slice(0,2).toUpperCase())}</div>`}<div class="cnt">${n} зап.</div></div>
+        <div class="cbody"><div class="cname">${esc(g.name)}</div><div class="cmeta">нажми, чтобы открыть</div></div>
+      </div>`}).join('')+`<div class="addcard" id="addGenreCard">＋ Новый жанр</div>`;
+  } else {
+    let items=state.items.filter(matchItem);
+    if(tab==='fav')items=items.filter(i=>i.fav);
+    items.sort((a,b)=>b.date.localeCompare(a.date));
+    if(!items.length)html=`<div class="empty">Пусто.<br>${tab==='fav'?'Отметь что-то сердечком на карточке.':selGenres.size?'Сними часть фильтров — записей с такими совпадениями нет.':'Добавь первую запись кнопкой Ｋ внизу.'}</div>`;
+    else html=items.map(it=>{
+      const tags=it.genres.map(id=>genreById(id)).filter(Boolean);
+      const mtags=(it.models||[]).map(id=>modelById(id)).filter(Boolean);
+      return `<div class="card" data-item="${it.id}">
+        <div class="cover" style="background:${grad(it.title)}">${mem[it.id]?`<img src="${mem[it.id]}" alt="">`:`<div class="big">${esc(it.title.slice(0,2).toUpperCase())}</div>`}${it.fav?'<div class="star">★</div>':''}</div>
+        <div class="cbody"><div class="cname">${esc(it.title)}</div>
+        <div class="ctags">${tags.map(t=>`<span class="ctag">${esc(t.name)}</span>`).join('')}${mtags.map(t=>`<span class="ctag model">👤${esc(t.name)}</span>`).join('')}</div>
+        <div class="cmeta">${fmt(it.date)}</div></div>
+      </div>`}).join('');
+  }
+  grid.innerHTML=html;
+  grid.querySelectorAll('[data-genre]').forEach(c=>c.onclick=()=>{selGenres=new Set([c.dataset.genre]);haptic();render();});
+  grid.querySelectorAll('[data-item]').forEach(c=>c.onclick=()=>openItem(c.dataset.item));
+  const ag=$('#addGenreCard'); if(ag)ag.onclick=()=>openGenreForm(null);
+}
+
+function closeAll(){document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open'))}
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeAll()}));
+
+/* ---- detail ---- */
+function openItem(id){
+  const it=state.items.find(i=>i.id===id); if(!it)return;
+  const tags=it.genres.map(genreById).filter(Boolean);
+  $('#itemSheet').innerHTML=`
+    ${mem[it.id]?`<img class="dprev" src="${mem[it.id]}" alt="">`:''}
+    <button class="x" data-close>✕</button>
+    <div class="dtitle">${it.fav?'★ ':''}${esc(it.title)}</div>
+    <div class="dmeta">${fmt(it.date)} · ${tags.map(t=>esc(t.name)).join(', ')||'без жанров'}${(it.models||[]).length?' · 👤 '+(it.models||[]).map(id=>modelById(id)?.name).filter(Boolean).join(', '):''}</div>
+    ${it.note?`<div class="dnote">${esc(it.note)}</div>`:''}
+    <div class="durl">${esc(it.url)}</div>
+    <button class="btn" id="dOpen">▶ Открыть ссылку</button>
+    <div class="btnrow">
+      <button class="btn ghost" id="dFav">${it.fav?'♥ Убрать из избранного':'♡ В избранное'}</button>
+      <button class="btn ghost" id="dEdit">✎ Изменить</button>
+    </div>
+    <button class="btn danger" id="dDel">Удалить</button>`;
+  $('#ovItem').classList.add('open');
+  $('#itemSheet').querySelector('[data-close]').onclick=closeAll;
+  $('#dOpen').onclick=()=>{haptic('ok');openLink(it.url)};
+  $('#dFav').onclick=()=>{it.fav=!it.fav;save();haptic('ok');render();openItem(id)};
+  $('#dEdit').onclick=()=>{closeAll();openForm(it)};
+  $('#dDel').onclick=()=>{if(confirm('Удалить запись?')){state.items=state.items.filter(i=>i.id!==id);save();haptic();closeAll();render();toast('Удалено')}};
+}
+function openLink(u){try{const w=window.Telegram?.WebApp;if(w?.openLink)w.openLink(u,{try_instant_view:true});else window.open(u,'_blank')}catch(e){window.open(u,'_blank')}}
+
+/* ---- add/edit item ---- */
+let formSel=new Set(); let formSelM=new Set(); let formImg='';
+function openForm(it){
+  formSel=new Set(it?it.genres:[]); formSelM=new Set(it?(it.models||[]):[]); formImg=it?(mem[it.id]||''):'';
+  $('#formSheet').innerHTML=`
+    <button class="x" data-close>✕</button>
+    <h3>${it?'Изменить запись':'Новая запись'}</h3>
+    <div class="field"><label>Ссылка на видео</label><input type="text" id="fUrl" value="${esc(it?.url||'')}" placeholder="https://…"></div>
+    <div class="field"><label>Название</label><input type="text" id="fTitle" value="${esc(it?.title||'')}" placeholder="Как назовём"></div>
+    <div class="field"><label>Жанры (можно несколько)</label><div class="gselect" id="fGenres"></div></div>
+    <div class="field"><label>Модели (можно несколько)</label><div class="gselect" id="fModels"></div>
+      <div class="imgrow" style="margin-top:6px"><input type="text" id="fNewModel" placeholder="Новая модель…" style="flex:1;background:var(--card2);border:1px solid #2b3a4a;border-radius:10px;padding:9px 12px;color:var(--text);outline:none"><button class="btn ghost" id="fAddModel" style="width:auto;padding:9px 14px;margin:0">＋</button></div></div>
+    <div class="field"><label>Заметка</label><textarea id="fNote" placeholder="Зачем сохранил, что посмотреть…">${esc(it?.note||'')}</textarea></div>
+    <div class="field"><label>Скриншот-превью (твоё фото)</label>
+      <div class="imgrow"><img class="imgprev" id="fPrev" src="${formImg}" style="${formImg?'':'display:none'}"><button class="btn ghost" style="width:auto;padding:10px 14px" id="fPhoto">📷 Выбрать фото</button></div>
+      <input type="file" id="fFile" accept="image/*" hidden></div>
+    <button class="btn" id="fSave">${it?'Сохранить':'Добавить'}</button>`;
+  $('#ovForm').classList.add('open');
+  $('#formSheet').querySelector('[data-close]').onclick=closeAll;
+  const gs=$('#fGenres');
+  gs.innerHTML=state.genres.map(g=>`<button class="chip ${formSel.has(g.id)?'on':''}" data-g="${g.id}">${esc(g.name)}</button>`).join('');
+  gs.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const id=c.dataset.g;formSel.has(id)?formSel.delete(id):formSel.add(id);c.classList.toggle('on')});
+  const ms=$('#fModels');
+  const renderModels=()=>{ms.innerHTML=state.models.map(m=>`<button class="chip model ${formSelM.has(m.id)?'on':''}" data-m="${m.id}">👤 ${esc(m.name)}</button>`).join('');
+    ms.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const id=c.dataset.m;formSelM.has(id)?formSelM.delete(id):formSelM.add(id);c.classList.toggle('on')});};
+  renderModels();
+  $('#fAddModel').onclick=()=>{const v=$('#fNewModel').value.trim();if(!v){toast('Введи имя модели');return}
+    const m={id:uid(),name:v,img:''};state.models.push(m);save();formSelM.add(m.id);$('#fNewModel').value='';renderModels();haptic('ok');};
+  $('#fPhoto').onclick=()=>$('#fFile').click();
+  $('#fFile').onchange=e=>{const f=e.target.files[0];if(!f)return;compressImg(f,d=>{formImg=d;const p=$('#fPrev');p.src=d;p.style.display='block'})};
+  $('#fSave').onclick=()=>{
+    const url=$('#fUrl').value.trim(), title=$('#fTitle').value.trim();
+    if(!url){toast('Вставь ссылку');return}
+    if(!title){toast('Напиши название');return}
+    if(!state.genres.length){toast('Сначала создай хотя бы один жанр');return}
+    if(it){Object.assign(it,{url,title,genres:[...formSel],models:[...formSelM],note:$('#fNote').value.trim()});if(formImg)imgPut(it.id,formImg);toast('Сохранено')}
+    else{const nid=uid();state.items.push({id:nid,url,title,genres:[...formSel],models:[...formSelM],note:$('#fNote').value.trim(),fav:false,date:new Date().toISOString().slice(0,10)});if(formImg)imgPut(nid,formImg);toast('Добавлено ★')}
+    haptic('ok');save();closeAll();render();
+  };
+}
+function compressImg(file,cb){
+  const img=new Image();
+  img.onload=()=>{const m=800;let w=img.width,h=img.height;if(w>m){h=h*m/w;w=m}
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    c.getContext('2d').drawImage(img,0,0,w,h);cb(c.toDataURL('image/jpeg',.72));URL.revokeObjectURL(img.src)};
+  img.src=URL.createObjectURL(file);
+}
+
+/* ---- genre form ---- */
+let gImg='';
+function openGenreForm(g){
+  gImg=g?(mem[g.id]||''):'';
+  $('#genreSheet').innerHTML=`
+    <button class="x" data-close>✕</button>
+    <h3>${g?'Изменить жанр':'Новый жанр'}</h3>
+    <div class="field"><label>Название жанра</label><input type="text" id="gName" value="${esc(g?.name||'')}" placeholder="Например: Быстрое"></div>
+    <div class="field"><label>Обложка (необязательно)</label>
+      <div class="imgrow"><img class="imgprev" id="gPrev" src="${gImg}" style="${gImg?'':'display:none'}"><button class="btn ghost" style="width:auto;padding:10px 14px" id="gPhoto">📷 Выбрать фото</button></div>
+      <input type="file" id="gFile" accept="image/*" hidden></div>
+    <button class="btn" id="gSave">${g?'Сохранить':'Создать жанр'}</button>`;
+  $('#ovGenre').classList.add('open');
+  $('#genreSheet').querySelector('[data-close]').onclick=closeAll;
+  $('#gPhoto').onclick=()=>$('#gFile').click();
+  $('#gFile').onchange=e=>{const f=e.target.files[0];if(!f)return;compressImg(f,d=>{gImg=d;const p=$('#gPrev');p.src=d;p.style.display='block'})};
+  $('#gSave').onclick=()=>{
+    const name=$('#gName').value.trim(); if(!name){toast('Введи название');return}
+    if(g){g.name=name;if(gImg)imgPut(g.id,gImg);toast('Жанр обновлён')}
+    else{const gid=uid();state.genres.push({id:gid,name});if(gImg)imgPut(gid,gImg);}
+    haptic('ok');save();closeAll();render();
+  };
+}
+
+/* ---- random ---- */
+$('#btnRandom').onclick=()=>{
+  const pool=state.items.filter(matchItem); if(!pool.length){toast('Нчего рандомить — добавь записи');return}
+  const it=pool[Math.floor(Math.random()*pool.length)];
+  $('#itemSheet').innerHTML=`
+    <button class="x" data-close>✕</button>
+    <div class="dmeta">🎲 Случайная запись</div>
+    ${mem[it.id]?`<img class="dprev" src="${mem[it.id]}" alt="">`:''}
+    <div class="dtitle">${esc(it.title)}</div>
+    <div class="dmeta">${fmt(it.date)} · ${it.genres.map(id=>genreById(id)?.name).filter(Boolean).join(', ')}${(it.models||[]).length?' · 👤 '+it.models.map(id=>modelById(id)?.name).filter(Boolean).join(', '):''}</div>
+    ${it.note?`<div class="dnote">${esc(it.note)}</div>`:''}
+    <button class="btn" id="rOpen">▶ Открыть</button>
+    <button class="btn ghost" id="rAgain">🎲 Ещё один</button>`;
+  $('#ovItem').classList.add('open');
+  $('#itemSheet').querySelector('[data-close]').onclick=closeAll;
+  $('#rOpen').onclick=()=>openLink(it.url);
+  $('#rAgain').onclick=()=>{$('#btnRandom').click()};
+};
+
+/* ---- nav & search ---- */
+$('#nav').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+  tab=b.dataset.tab; if(tab!=='genres'){selGenres=new Set();selModels=new Set();}
+  $('#nav').querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
+  haptic();render();
+});
+$('#btnAdd').onclick=()=>openForm(null);
+$('#search').oninput=e=>{query=e.target.value.trim();render()};
+
+try{const w=window.Telegram?.WebApp;if(w){w.ready();w.expand()}}catch(e){}
+</script>
+</body>
+</html>
