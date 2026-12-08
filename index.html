@@ -292,11 +292,14 @@ function openForm(it){
       const r=await fetch('https://r.jina.ai/'+u,{signal:AbortSignal.timeout(20000)});
       if(r.ok){const txt=await r.text();
         const tm=txt.match(/^Title:\s*(.+)$/m);
+        const gate=/age verif|verify your age|confirm your age|parental/i;
+        const isGate=!!(tm&&gate.test(tm[1]));
         const bad=/logo|favicon|icon|sprite|banner|avatar|\.svg/i;
-        const im=[...txt.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)].find(m=>!bad.test(m[2])&&!bad.test(m[1]));
-        if(tm&&!$('#fTitle').value)$('#fTitle').value=tm[1].trim();
+        const im=!isGate?[...txt.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)].find(m=>!bad.test(m[2])&&!bad.test(m[1])):null;
+        if(tm&&!isGate&&!$('#fTitle').value)$('#fTitle').value=tm[1].trim();
         if(im){const ru=im[2];formImg='https://images.weserv.nl/?url='+encodeURIComponent(ru);const p=$('#fPrev');p.src=formImg;p.style.display='block';p.onerror=()=>{p.src=ru;p.onerror=()=>{p.style.display='none'}};}
-        got=!!(tm||im);}
+        if(isGate){toast('На сайте age-verification — название и фото вручную');return;}
+        got=!!((tm&&!isGate)||im);}
     }catch(e){}
     if(!got){try{
       const r2=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(u),{signal:AbortSignal.timeout(15000)});
@@ -304,9 +307,12 @@ function openForm(it){
         const doc=new DOMParser().parseFromString(html,'text/html');
         const meta=p=>doc.querySelector('meta[property="'+p+'"],meta[name="'+p+'"]')?.content||'';
         const title=meta('og:title')||doc.title||'';
+        const gate=/age verif|verify your age|confirm your age|parental/i;
+        const isGate=gate.test(title);
         const bad=/logo|favicon|icon|sprite|banner|avatar|\.svg/i;
         let img=meta('og:image')||meta('twitter:image')||'';
-        if(bad.test(img))img='';
+        if(bad.test(img)||isGate)img='';
+        if(isGate){toast('На сайте age-verification — название и фото вручную');return;}
         if(title&&!$('#fTitle').value)$('#fTitle').value=title;
         if(img){formImg=img;const p=$('#fPrev');p.src=img;p.style.display='block';p.onerror=()=>{p.style.display='none'};}
         got=!!(title||img);}
