@@ -77,7 +77,7 @@
 <body>
 <div id="app">
   <header>
-    <div class="app-title">Моя коллекция</div>
+    <div class="app-title">Моя коллекция <button class="x" id="btnSettings" style="float:right">⚙</button></div>
     <div class="app-sub" id="stats"></div>
     <input id="search" type="text" placeholder="Поиск: название, заметка, жанр…">
     <div class="chipbar" id="chipbar"></div>
@@ -99,6 +99,7 @@
 <div class="overlay" id="ovForm"><div class="sheet" id="formSheet"></div></div>
 <div class="overlay" id="ovGenre"><div class="sheet" id="genreSheet"></div></div>
 <div class="overlay" id="ovImport"><div class="sheet" id="impSheet"></div></div>
+<div class="overlay" id="ovSettings"><div class="sheet" id="setSheet"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -113,20 +114,7 @@ const fmt=d=>{const x=new Date(d);return x.toLocaleDateString('ru-RU')};
 function haptic(t){try{const w=window.Telegram?.WebApp;if(w?.HapticFeedback)t==='ok'?w.notificationOccurred('success'):w.HapticFeedback.impactOccurred('light')}catch(e){}}
 
 let state=null;
-function seed(){return{
-  genres:[
-    {id:'g1',name:'Аматорское'},{id:'g2',name:'Русское'},{id:'g3',name:'Зарубежное'},
-    {id:'g4',name:'Быстрое'},{id:'g5',name:'Длинное'},{id:'g6',name:'На будущее'}
-  ],
-  models:[{id:'m1',name:'Алиса'},{id:'m2',name:'Мария'}],
-  items:[
-    {id:'i1',url:'https://example.com/video/1',title:'Находка с weekends',note:'Посмотреть с женой',genres:['g2','g4'],models:['m2'],fav:true,date:'2026-12-01'},
-    {id:'i2',url:'https://example.com/video/2',title:'Классика жанра',note:'',genres:['g3'],fav:false,date:'2026-11-28'},
-    {id:'i3',url:'https://example.com/video/3',title:'Что-то интересное',note:'Давно откладываю',genres:['g1','g6'],models:['m1'],fav:false,date:'2026-11-20'},
-    {id:'i4',url:'https://example.com/video/4',title:'Быстрое и дело',note:'',genres:['g4'],fav:false,date:'2026-11-15'},
-    {id:'i5',url:'https://example.com/video/5',title:'Вечерний вариант',note:'Под настроение',genres:['g2','g5'],models:['m2'],fav:true,date:'2026-11-10'},
-    {id:'i6',url:'https://example.com/video/6',title:'Из закладок 2024',note:'',genres:['g6'],fav:false,date:'2026-10-30'}
-  ]};}
+function seed(){return{genres:[],models:[],items:[]};}
 
 /* ---- storage: metadata in Telegram cloud (chunked), photos in IndexedDB ---- */
 const TG=window.Telegram?.WebApp||null;
@@ -138,13 +126,13 @@ async function cloudGet(k){if(CLOUD){try{const v=await new Promise((res,rej)=>TG
   return localStorage.getItem(k)}
 async function saveMeta(){
   const s=JSON.stringify(state);const n=Math.max(1,Math.ceil(s.length/CHUNK));
-  for(let i=0;i<n;i++)await cloudSet('mc_'+i,s.slice(i*CHUNK,(i+1)*CHUNK));
-  for(let i=n;i<12;i++)cloudSet('mc_'+i,'');
-  await cloudSet('mc_n',String(n));
+  for(let i=0;i<n;i++)await cloudSet('md_'+i,s.slice(i*CHUNK,(i+1)*CHUNK));
+  for(let i=n;i<12;i++)cloudSet('md_'+i,'');
+  await cloudSet('md_n',String(n));
 }
 async function loadMeta(){
-  const cnt=parseInt(await cloudGet('mc_n')||'0',10);if(!cnt)return null;
-  let s='';for(let i=0;i<cnt;i++)s+=await cloudGet('mc_'+i)||'';
+  const cnt=parseInt(await cloudGet('md_n')||'0',10);if(!cnt)return null;
+  let s='';for(let i=0;i<cnt;i++)s+=await cloudGet('md_'+i)||'';
   try{return JSON.parse(s)}catch(e){return null}
 }
 let _db=null;const mem={};
@@ -158,11 +146,14 @@ async function imgGet(key){if(mem[key]!==undefined)return mem[key];
   try{const db=await idb();const v=await new Promise((res,rej)=>{const rq=db.transaction('imgs','readonly').objectStore('imgs').get(key);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)});if(v)mem[key]=v;return v||null}catch(e){return null}}
 function save(){saveMeta().catch(()=>{})}
 (async function boot(){
+  for(let i=0;i<12;i++)localStorage.removeItem('mc_'+i);
+  localStorage.removeItem('mc_n');
+  if(CLOUD){try{await Promise.all(Array.from({length:13},(_,i)=>new Promise(r=>TG.CloudStorage.removeItem(i===12?'mc_n':'mc_'+i,r))))}catch(e){}}
   state=await loadMeta()||seed();
   state.genres=state.genres||[];state.models=state.models||[];
   state.items=(state.items||[]).map(i=>{i.models=i.models||[];return i});
   await Promise.all([...state.genres.map(g=>imgGet(g.id)),...state.items.map(i=>imgGet(i.id))]);
-  if(!(await cloudGet('mc_n')))saveMeta().catch(()=>{});
+  if(!(await cloudGet('md_n')))saveMeta().catch(()=>{});
   render();
 })();
 
@@ -400,6 +391,22 @@ function openImport(){
   };
 }
 $('#btnImport').onclick=openImport;
+
+/* ---- settings: manage genres & models ---- */
+function openSettings(){
+  const gl=state.genres.map(g=>`<div class="imgrow" style="justify-content:space-between;margin-bottom:6px"><span>${esc(g.name)}</span><span><button class="btn ghost" style="width:auto;padding:6px 10px;margin:0 4px 0 0" data-edg="${g.id}">✎</button><button class="btn danger" style="width:auto;padding:6px 10px;margin:0" data-delg="${g.id}">🗑</button></span></div>`).join('');
+  const ml=state.models.map(m=>`<div class="imgrow" style="justify-content:space-between;margin-bottom:6px"><span>👤 ${esc(m.name)}</span><span><button class="btn ghost" style="width:auto;padding:6px 10px;margin:0 4px 0 0" data-edm="${m.id}">✎</button><button class="btn danger" style="width:auto;padding:6px 10px;margin:0" data-delm="${m.id}">🗑</button></span></div>`).join('');
+  $('#setSheet').innerHTML=`<button class="x" data-close>✕</button><h3>⚙ Жанры и модели</h3>
+    <div class="field"><label>Жанры</label>${gl||'<div class="cmeta">— пока нет —</div>'}</div>
+    <div class="field"><label>Модели</label>${ml||'<div class="cmeta">— пока нет —</div>'}</div>`;
+  $('#ovSettings').classList.add('open');
+  $('#setSheet').querySelector('[data-close]').onclick=closeAll;
+  $('#setSheet').querySelectorAll('[data-delg]').forEach(b=>b.onclick=()=>{const id=b.dataset.delg;if(!confirm('Удалить жанр? Записи останутся, просто без этого жанра.'))return;state.genres=state.genres.filter(g=>g.id!==id);state.items.forEach(i=>i.genres=i.genres.filter(x=>x!==id));save();render();openSettings();});
+  $('#setSheet').querySelectorAll('[data-edg]').forEach(b=>b.onclick=()=>{closeAll();openGenreForm(state.genres.find(g=>g.id===b.dataset.edg))});
+  $('#setSheet').querySelectorAll('[data-delm]').forEach(b=>b.onclick=()=>{const id=b.dataset.delm;if(!confirm('Удалить модель?'))return;state.models=state.models.filter(m=>m.id!==id);state.items.forEach(i=>i.models=(i.models||[]).filter(x=>x!==id));save();render();openSettings();});
+  $('#setSheet').querySelectorAll('[data-edm]').forEach(b=>b.onclick=()=>{const m=state.models.find(x=>x.id===b.dataset.edm);const v=prompt('Новое имя модели:',m.name);if(v&&v.trim()){m.name=v.trim();save();render();openSettings();}});
+}
+$('#btnSettings').onclick=openSettings;
 
 /* ---- nav & search ---- */
 $('#nav').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
