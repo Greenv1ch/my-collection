@@ -90,6 +90,7 @@
     <button data-tab="all"><span class="ic">≡</span>Все</button>
     <button data-tab="fav"><span class="ic">♥</span>Избранное</button>
     <button id="btnRandom"><span class="ic">🎲</span>Рандом</button>
+    <button id="btnImport"><span class="ic">⤓</span>Импорт</button>
     <button id="btnAdd"><span class="ic">＋</span>Добавить</button>
   </nav>
 </div>
@@ -97,6 +98,7 @@
 <div class="overlay" id="ovItem"><div class="sheet" id="itemSheet"></div></div>
 <div class="overlay" id="ovForm"><div class="sheet" id="formSheet"></div></div>
 <div class="overlay" id="ovGenre"><div class="sheet" id="genreSheet"></div></div>
+<div class="overlay" id="ovImport"><div class="sheet" id="impSheet"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -130,8 +132,10 @@ function seed(){return{
 const TG=window.Telegram?.WebApp||null;
 const CLOUD=!!(TG&&TG.CloudStorage);
 const CHUNK=3500;
-function cloudSet(k,v){if(CLOUD)return new Promise(res=>TG.CloudStorage.setItem(k,v,ok=>res(ok)));localStorage.setItem(k,v);return Promise.resolve(true)}
-function cloudGet(k){if(CLOUD)return new Promise(res=>TG.CloudStorage.getItem(k,(e,v)=>res(v||null)));return Promise.resolve(localStorage.getItem(k))}
+async function cloudSet(k,v){localStorage.setItem(k,v);if(!CLOUD)return;
+  try{await new Promise((res,rej)=>TG.CloudStorage.setItem(k,v,res))}catch(e){}}
+async function cloudGet(k){if(CLOUD){try{const v=await new Promise((res,rej)=>TG.CloudStorage.getItem(k,(e,v)=>res(v||null)));if(v)return v}catch(e){}}
+  return localStorage.getItem(k)}
 async function saveMeta(){
   const s=JSON.stringify(state);const n=Math.max(1,Math.ceil(s.length/CHUNK));
   for(let i=0;i<n;i++)await cloudSet('mc_'+i,s.slice(i*CHUNK,(i+1)*CHUNK));
@@ -350,6 +354,38 @@ $('#btnRandom').onclick=()=>{
   $('#rOpen').onclick=()=>openLink(it.url);
   $('#rAgain').onclick=()=>{$('#btnRandom').click()};
 };
+
+/* ---- import ---- */
+let impSel=new Set();
+function openImport(){
+  impSel=new Set();
+  $('#impSheet').innerHTML=`
+    <button class="x" data-close>✕</button>
+    <h3>⤓ Импорт ссылок</h3>
+    <div class="field"><label>Вставь текст с ссылками — найду все и добавлю</label><textarea id="impText" placeholder="Вставь сюда ссылки или весь текст чата…"></textarea></div>
+    <div class="field"><label>Жанр(ы) для новых записей (необязательно)</label><div class="gselect" id="impGenres"></div></div>
+    <div class="filterline">Уже сохранённые ссылки пропускаются.</div>
+    <button class="btn" id="impGo">Импортировать</button>`;
+  $('#ovImport').classList.add('open');
+  $('#impSheet').querySelector('[data-close]').onclick=closeAll;
+  const gs=$('#impGenres');
+  gs.innerHTML=state.genres.map(g=>`<button class="chip" data-g="${g.id}">${esc(g.name)}</button>`).join('');
+  gs.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const id=c.dataset.g;impSel.has(id)?impSel.delete(id):impSel.add(id);c.classList.toggle('on')});
+  $('#impGo').onclick=()=>{
+    const txt=$('#impText').value||'';
+    const urls=[...new Set(txt.match(/https?:\/\/[^\s<>"')\]]+/g)||[])];
+    const have=new Set(state.items.map(i=>i.url));
+    let n=0;
+    for(const u of urls){
+      if(have.has(u))continue; have.add(u);
+      let host=u; try{host=new URL(u).hostname}catch(e){}
+      state.items.push({id:uid(),url:u,title:host,genres:[...impSel],models:[],note:'',fav:false,date:new Date().toISOString().slice(0,10)});n++;
+    }
+    save();haptic('ok');closeAll();render();
+    toast(n?`Добавлено ссылок: ${n}`:'Новых ссылок нет');
+  };
+}
+$('#btnImport').onclick=openImport;
 
 /* ---- nav & search ---- */
 $('#nav').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
