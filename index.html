@@ -271,7 +271,8 @@ function openForm(it){
   $('#formSheet').innerHTML=`
     <button class="x" data-close>✕</button>
     <h3>${it?'Изменить запись':'Новая запись'}</h3>
-    <div class="field"><label>Ссылка на видео</label><input type="text" id="fUrl" value="${esc(it?.url||'')}" placeholder="https://…"></div>
+    <div class="field"><label>Ссылка на видео</label><input type="text" id="fUrl" value="${esc(it?.url||'')}" placeholder="https://…">
+      <button class="btn ghost" id="fMagic" style="margin-top:6px">✨ Подтянуть название и превью</button></div>
     <div class="field"><label>Название</label><input type="text" id="fTitle" value="${esc(it?.title||'')}" placeholder="Как назовём"></div>
     <div class="field"><label>Жанры (можно несколько)</label><div class="gselect" id="fGenres"></div></div>
     <div class="field"><label>Модели (можно несколько)</label><div class="gselect" id="fModels"></div>
@@ -292,6 +293,19 @@ function openForm(it){
   renderModels();
   $('#fAddModel').onclick=()=>{const v=$('#fNewModel').value.trim();if(!v){toast('Введи имя модели');return}
     const m={id:uid(),name:v,img:''};state.models.push(m);save();formSelM.add(m.id);$('#fNewModel').value='';renderModels();haptic('ok');};
+  $('#fMagic').onclick=async()=>{
+    const u=$('#fUrl').value.trim(); if(!u){toast('Сначала вставь ссылку');return}
+    toast('Подтягиваю…');
+    try{
+      const r=await fetch('https://r.jina.ai/'+u,{signal:AbortSignal.timeout(20000)});
+      const txt=await r.text();
+      const tm=txt.match(/^Title:\s*(.+)$/m);
+      if(tm && !$('#fTitle').value)$('#fTitle').value=tm[1].trim();
+      const im=txt.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
+      if(im){formImg=im[1];const p=$('#fPrev');p.src=im[1];p.style.display='block';}
+      toast(tm||im?'Подтянулось! Можно править':'Ничего не нашлось — заполни вручную');
+    }catch(e){toast('Не вышло — заполни вручную')}
+  };
   $('#fPhoto').onclick=()=>$('#fFile').click();
   $('#fFile').onchange=e=>{const f=e.target.files[0];if(!f)return;compressImg(f,d=>{formImg=d;const p=$('#fPrev');p.src=d;p.style.display='block'})};
   $('#fSave').onclick=()=>{
