@@ -287,15 +287,28 @@ function openForm(it){
   $('#fMagic').onclick=async()=>{
     const u=$('#fUrl').value.trim(); if(!u){toast('Сначала вставь ссылку');return}
     toast('Подтягиваю…');
+    let got=false;
     try{
       const r=await fetch('https://r.jina.ai/'+u,{signal:AbortSignal.timeout(20000)});
-      const txt=await r.text();
-      const tm=txt.match(/^Title:\s*(.+)$/m);
-      if(tm && !$('#fTitle').value)$('#fTitle').value=tm[1].trim();
-      const im=txt.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
-      if(im){formImg=im[1];const p=$('#fPrev');p.src=im[1];p.style.display='block';}
-      toast(tm||im?'Подтянулось! Можно править':'Ничего не нашлось — заполни вручную');
-    }catch(e){toast('Не вышло — заполни вручную')}
+      if(r.ok){const txt=await r.text();
+        const tm=txt.match(/^Title:\s*(.+)$/m);
+        const im=txt.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
+        if(tm&&!$('#fTitle').value)$('#fTitle').value=tm[1].trim();
+        if(im){formImg=im[1];const p=$('#fPrev');p.src=im[1];p.style.display='block';}
+        got=!!(tm||im);}
+    }catch(e){}
+    if(!got){try{
+      const r2=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(u),{signal:AbortSignal.timeout(15000)});
+      if(r2.ok){const html=await r2.text();
+        const doc=new DOMParser().parseFromString(html,'text/html');
+        const meta=p=>doc.querySelector('meta[property="'+p+'"],meta[name="'+p+'"]')?.content||'';
+        const title=meta('og:title')||doc.title||'';
+        const img=meta('og:image')||meta('twitter:image')||'';
+        if(title&&!$('#fTitle').value)$('#fTitle').value=title;
+        if(img){formImg=img;const p=$('#fPrev');p.src=img;p.style.display='block';}
+        got=!!(title||img);}
+    }catch(e){}}
+    toast(got?'Подтянулось! Можно править':'Ни один способ не сработал — заполни вручную');
   };
   $('#fPhoto').onclick=()=>$('#fFile').click();
   $('#fFile').onchange=e=>{const f=e.target.files[0];if(!f)return;compressImg(f,d=>{formImg=d;const p=$('#fPrev');p.src=d;p.style.display='block'})};
